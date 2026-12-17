@@ -1,92 +1,95 @@
-# DTF Studio RIP
+# DTF Studio
 
-Desktop RIP software for **DTF-converted Epson L1390** printers (also L1800 and L805/L800).
-It works the way commercial DTF RIPs do: colour prints on the C/M/Y/K channels, the white
-underbase prints on the LC + LM channels (the tanks you filled with white), the output is
-mirrored for film, and the job goes straight to the printer as raw ESC/P2, bypassing the Epson driver.
+Windows RIP software for an **Epson Stylus Photo 1390 / 1400 converted to DTF** (direct-to-film).
+Color prints on the C, M, Y and K channels and the white underbase on the light cyan and light
+magenta channels, the tanks the conversion fills with white ink. Jobs go straight to the printer
+as raw ESC/P2, so the Epson driver's color handling is bypassed.
+
+![DTF Studio main window](docs/dtf-studio.png)
 
 ## Features
 
 | Area | What you get |
 |---|---|
-| **Print modes** | Colour + White (DTF), Colour only, White only. Mirror output on/off |
-| **White underbase** | White density %, **white choke** (mm), solid white under semi-transparent pixels, alpha cut-off to drop soft haze |
-| **Dark garments** | Black knockout: remove white under black, or make black fully transparent so the shirt shows through |
-| **JPG artwork** | "Remove white background" with tolerance, for files without transparency |
-| **Colour** | Colour density, total ink limit, black generation (GCR), brightness, contrast, saturation, gamma, optional **CMYK ICC profile** with rendering intent |
-| **Quality** | 1440×720, 1440×1440, 720×720 dpi · uni- or bidirectional · variable droplet (S/M/L) or large dots only · printer microweave · blue-noise screening |
-| **Layout / gang sheets** | A3+, A3, A4, Letter sheets, or roll film with auto length · drag to move, drag the corner to resize · rotate, flip, duplicate · "Add copies + arrange" · auto-arrange (shelf nesting) · fill sheet with copies · align · arrow-key nudge |
-| **Checks** | Low-DPI warning (orange in the list), red outline for images past the sheet edge |
-| **Preview (F5)** | Film composite (mirrored), colour channels, white channel, simulated dark-garment result, ink estimate in ml |
-| **Printer tools** | Nozzle check, head cleaning, send an existing `.prn`, white-ink care reminder |
-| **Files** | Save/open layouts (`.dtfjob`), save/load settings presets (`.dtfpreset`), RIP to `.prn` file. Last-used settings are remembered |
-| **Job log** | Per-job time, file size and actual ink used (colour / white ml) |
+| **Layout and gang sheets** | A3+, A3, A4, Letter, 12 or 13 in roll film, or a custom size · drag, resize, rotate, flip, center · exact sizes in inches · add copies, auto arrange, fill the sheet · undo and redo · dpi shown for each image |
+| **Previews** | Artwork, color layer, white layer, and how it looks on a dark shirt · ink estimate in ml |
+| **White underbase** | Color + white, color only or white only · density · 1–3 coats · solid, from transparency, or less white under dark colors · choke (mm) · ignore soft haze · black knockout (no white, or let the shirt show through) · remove white backgrounds from JPGs |
+| **Color** | Brightness, contrast, saturation, gamma, hue · color density and total ink limit · per-channel limits and midtone curves · CMYK ICC profile with rendering intent and black point compensation · black generation |
+| **Printer** | Choose the Windows print queue and see its status · which channels hold white · 720 × 360, 720 × 720 or 1440 × 720 dpi · mixed, small, medium or large droplets · position offsets · opens the Epson driver's own preferences, properties and print queue |
+| **Head and passes** | Color first then white (film), white first (direct) or both at once · 1–8 passes per layer · one-way printing · skip damaged nozzles at either end · feed correction |
+| **Care** | Nozzle check, head cleaning, solid bars and 10–100 % steps per channel, film feed |
+| **Jobs** | Pause, resume or cancel jobs in the Windows queue · session log with time, size and ink used · save a RIP file and send it later |
+| **Presets** | Dark garment (production or heavy white), black shirt soft feel, fine detail, quick draft · save and open your own (`.dtfset`) · layouts save as `.dtflayout` |
 
-## Install (Windows)
+## Install
 
-Run **`DTFStudioRIP-Setup-1.0.0.exe`** and follow the wizard (Windows 10/11, 64-bit).
-It installs to `C:\Program Files\DTF Studio RIP` and adds Start Menu and Desktop shortcuts. It also
-makes double-clicking a saved `.dtfjob` layout open it in the app. Python is bundled, so nothing else
-needs installing. Uninstall it from **Settings → Apps** like any other program.
+Run **`DTFStudio-Setup-2.0.0.exe`** (64-bit Windows 10 or 11). It installs for your Windows
+account only, so it doesn't need an administrator password. It adds a Start menu entry and an
+optional desktop shortcut. Remove it from **Settings > Apps**.
 
-The installer isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
-Click **More info → Run anyway**. Signing it requires buying a code-signing certificate.
+The installer isn't code-signed, so Windows may show "Windows protected your PC".
+Click **More info**, then **Run anyway**.
 
-### Running from source instead
-Install Python 3.10+, then `pip install -r requirements.txt` and `python run_dtf_rip.py`.
-On macOS/Linux, printing goes through CUPS (`lp -o raw`).
+### Run from source
 
-### Rebuilding the installer
-`packaging/build_windows.sh` rebuilds the installer on Linux. It assembles a Windows Python with Tk,
-runs PyInstaller under Wine, then packages the result with NSIS. It needs `wine64`, `nsis`, `zstd`,
-`curl` and `unzip`. On Windows you can instead run `pyinstaller packaging/DTFStudioRIP.spec`
-followed by `makensis packaging/installer.nsi`.
+Install Python 3.10 or newer, then:
 
-## Printer setup
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python run_dtf_studio.py
+```
 
-1. Install the normal Epson L1390 driver so Windows has a print queue for the printer.
-   The RIP sends its data **RAW** to that queue, so the driver's own settings are ignored.
-2. In the app, **Print tab → Printer queue**: choose the Epson queue.
-   **Printer model**: Epson L1390 (DTF). **White channels**: LC + LM (the usual conversion).
-3. Run **Printer → Nozzle check** and confirm all six channels fire. The two light channels should now print white.
+After that, `Start DTF Studio.bat` starts it.
 
-## Everyday workflow
+### Build the installer
 
-1. **Import** PNG artwork with a transparent background (300 dpi at final size is ideal).
-2. Place it: drag, resize from the blue corner, or set exact inches on the **Image** tab. Use **Auto arrange** for gang sheets.
-3. **White** tab: density 80–100 %, choke 0.1–0.3 mm. For black shirts, try *Remove white under black*.
-4. Press **F5** to preview the separations.
-5. Press **PRINT**, then powder, cure and press as usual.
+Install PyInstaller in the virtual environment (`.venv\Scripts\pip install pyinstaller`) and
+[NSIS 3](https://nsis.sourceforge.io/), then run:
 
-## Testing on your printer first ⚠️
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_studio.ps1
+```
 
-The ESC/P2 output follows Epson's published command set and was checked by decoding the
-generated jobs back into images. It has **not yet been verified on a physical L1390**,
-so before printing a real job:
+This writes `packaging\DTFStudio-Setup-2.0.0.exe`. To check a build without printing, run
+`DTFStudio.exe --selftest <folder> <image.png>`. It saves a screenshot, a RIP file and
+`report.txt` to the folder, and blocks every print command.
 
-1. Print a small test (a 2×2 in square) with **RIP to file**, then **Printer → Send existing .prn file**.
-2. If the printer feeds but prints nothing, or prints garbage, try in turn:
-   - turn **Printer microweave** off,
-   - switch **Droplet size** to *Large only*,
-   - change the resolution to 720 × 720.
-3. If white comes out on the wrong channel, change **White channels**.
+## First-time setup
 
-`dtfrip/escp2.py` contains every printer command in one place, so it is easy to adjust if your
-firmware needs something different.
+1. Keep the normal Epson driver installed. DTF Studio needs its print queue.
+2. Choose your Epson beside the **Print** button.
+3. On **Care**, run a nozzle check, then print solid bars on the light cyan and light magenta
+   channels to see which ones hold white.
+4. On **Printer**, set **White ink is in** to match.
+5. Print a 2 × 2 in design using the **Dark garment, production** preset and **720 × 360** dpi,
+   then adjust choke, white coats, ink and feed correction.
+
+## Status
+
+So far, the nozzle check and solid black bar have printed correctly on a real Stylus Photo 1390.
+White channels, full color + white prints on film, the 720 × 720 and 1440 × 720 modes, film feed
+and head cleaning haven't been confirmed on the printer yet.
+
+The job setup commands match those captured from Epson's own driver for this printer.
+`tests/test_engine.py` decodes generated jobs back into dots and checks that each dot lands once,
+in the right place and layer order, for every resolution, pass count and layer order.
 
 ## Project layout
 
 ```
-run_dtf_rip.py            launcher
-Start DTF Studio RIP.bat  Windows launcher (installs requirements)
-dtfrip/app.py             GUI
-dtfrip/imaging.py         layout rendering, CMYK + white separation, choke, knockout, screening
-dtfrip/rip.py             strip-based RIP → ESC/P2 job
-dtfrip/escp2.py           ESC/P2 commands, PackBits, maintenance commands, job decoder
-dtfrip/printer_io.py      raw spooling (Windows: pywin32, macOS/Linux: CUPS)
-dtfrip/profiles.py        printer models, media sizes, channel mapping
-tests/test_core.py        PackBits, separation and end-to-end decode tests
-packaging/                icon, PyInstaller spec, NSIS installer script, build script
+run_dtf_studio.py        starts DTF Studio (also has --selftest)
+Start DTF Studio.bat     Windows launcher for a source install
+dtfstudio/app.py         main window, menus, pages and presets
+dtfstudio/canvas.py      film canvas, rulers, drag and resize, previews
+dtfstudio/widgets.py     dark theme and controls
+dtfstudio/engine.py      separation, pass planning and weaving, ESC/P2 jobs, charts
+dtfstudio/spool.py       Windows queue status, job control, driver dialogs, maintenance
+packaging/               icon, PyInstaller spec, NSIS script and build script
+tests/test_engine.py     decodes generated jobs and checks every dot
+dtfrip/                  the original Tk app (DTF Studio RIP 1.0); its imaging and
+                         ESC/P2 helpers are reused by DTF Studio
 ```
 
-Run the tests with `python tests/test_core.py`.
+Run the tests with `.venv\Scripts\python tests\test_engine.py` and
+`.venv\Scripts\python tests\test_core.py`.
