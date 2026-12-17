@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+.winbuild/
+*-Setup-*.exe
+*.prn
+!samples/sample_job.prn

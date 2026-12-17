@@ -1,0 +1,316 @@
+"""Theme and small controls shared by every panel."""
+
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDoubleSpinBox, QFrame,
+                               QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
+                               QWidget)
+
+BG, SURFACE, RAISED, LINE = "#141517", "#1c1e21", "#282b2f", "#34383d"
+TEXT, MUTED, ACCENT = "#eceded", "#9a9fa6", "#f5c518"
+GOOD, BAD = "#5cc98a", "#f0716a"
+INK = {"C": "#19b5e5", "M": "#ea3d92", "Y": "#f5d90a", "K": "#a9adb3"}
+
+QSS = f"""
+* {{ font-family: 'Segoe UI Variable Text','Segoe UI'; font-size: 13px; color: {TEXT}; }}
+QMainWindow, QDialog, #root {{ background: {BG}; }}
+#header, #rail, #panel, #footer {{ background: {SURFACE}; }}
+#header {{ border-bottom: 1px solid {LINE}; }}
+#footer {{ border-top: 1px solid {LINE}; }}
+#panel {{ border-right: 1px solid {LINE}; }}
+#panelTitle {{ font-size: 20px; font-weight: 600; }}
+#brand {{ font-size: 15px; font-weight: 600; }}
+#section {{ font-size: 13px; font-weight: 600; padding-top: 10px; }}
+#muted {{ color: {MUTED}; font-size: 12px; }}
+#warn {{ color: {ACCENT}; font-size: 12px; }}
+#rule {{ background: {LINE}; }}
+QLabel {{ background: transparent; }}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+
+QMenuBar {{ background: transparent; spacing: 2px; }}
+QMenuBar::item {{ padding: 7px 12px; border-radius: 6px; background: transparent; }}
+QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {RAISED}; }}
+QMenu {{ background: #222529; border: 1px solid #3d4147; border-radius: 10px; padding: 6px; }}
+QMenu::item {{ padding: 8px 30px 8px 12px; border-radius: 6px; min-width: 170px; }}
+QMenu::item:selected {{ background: #363a40; }}
+QMenu::item:disabled {{ color: #6c7178; }}
+QMenu::icon {{ padding-left: 10px; }}
+QMenu::separator {{ height: 1px; background: {LINE}; margin: 6px 8px; }}
+
+QPushButton {{ background: {RAISED}; border: 1px solid {LINE}; border-radius: 7px;
+  padding: 7px 13px; }}
+QPushButton:hover {{ background: #32363b; }}
+QPushButton:pressed {{ background: #232629; }}
+QPushButton:disabled {{ color: #686d74; }}
+QPushButton:focus {{ border-color: {ACCENT}; }}
+QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; color: #17181a;
+  font-weight: 600; padding: 8px 24px; }}
+QPushButton#primary:hover {{ background: #ffd53d; }}
+QPushButton#primary:disabled {{ background: #5b5128; border-color: #5b5128; color: #a39a73; }}
+QPushButton#rail {{ background: transparent; border: none; border-radius: 9px; padding: 0; }}
+QPushButton#seg {{ background: transparent; border: none; border-radius: 6px; padding: 6px 8px;
+  color: {MUTED}; }}
+QPushButton#seg:hover {{ color: {TEXT}; }}
+QPushButton#seg:checked {{ background: #454a51; color: {TEXT}; }}
+QPushButton#tool {{ padding: 6px; }}
+#segbox {{ background: {RAISED}; border-radius: 8px; }}
+
+QComboBox, QDoubleSpinBox, QLineEdit {{ background: {RAISED}; border: 1px solid {LINE};
+  border-radius: 7px; padding: 6px 9px; min-height: 18px;
+  selection-background-color: {ACCENT}; selection-color: #17181a; }}
+QComboBox:hover, QDoubleSpinBox:hover {{ border-color: #4a4f56; }}
+QComboBox:focus, QDoubleSpinBox:focus {{ border-color: {ACCENT}; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox QAbstractItemView {{ background: #222529; border: 1px solid #3d4147; padding: 4px;
+  outline: none; selection-background-color: #363a40; selection-color: {TEXT}; }}
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; }}
+
+QSlider::groove:horizontal {{ height: 4px; background: #3b3f45; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
+QSlider::handle:horizontal {{ width: 14px; height: 14px; margin: -5px 0; border-radius: 7px;
+  background: {TEXT}; }}
+QSlider::handle:horizontal:focus {{ background: {ACCENT}; }}
+
+QListWidget {{ background: {BG}; border: 1px solid {LINE}; border-radius: 8px; padding: 4px;
+  outline: none; }}
+QListWidget::item {{ padding: 7px 8px; border-radius: 5px; }}
+QListWidget::item:selected {{ background: #363a40; color: {TEXT}; }}
+QCheckBox {{ spacing: 8px; padding: 3px 0; }}
+QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; border: 1px solid #5a6068;
+  background: {RAISED}; }}
+QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
+QCheckBox:focus {{ color: {ACCENT}; }}
+QProgressBar {{ background: {RAISED}; border: none; border-radius: 3px; max-height: 6px; }}
+QProgressBar::chunk {{ background: {ACCENT}; border-radius: 3px; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; }}
+QScrollBar::handle {{ background: #40444a; border-radius: 4px; min-height: 30px; min-width: 30px;
+  margin: 1px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QToolTip {{ background: #222529; color: {TEXT}; border: 1px solid #3d4147; padding: 5px; }}
+"""
+
+GLYPH = {
+    "layout": 0xE8B9, "white": 0xE81E, "color": 0xE790, "printer": 0xE749, "head": 0xE9E9,
+    "care": 0xE90F, "jobs": 0xE8FD, "open": 0xE8E5, "save": 0xE74E, "add": 0xE710,
+    "copy": 0xE8C8, "delete": 0xE74D, "rotate": 0xE7AD, "flip": 0xE8AB, "arrange": 0xE80A,
+    "undo": 0xE7A7, "redo": 0xE7A6, "fit": 0xE9A6, "refresh": 0xE72C, "settings": 0xE713,
+    "pause": 0xE769, "play": 0xE768, "cancel": 0xE711, "file": 0xE8A5, "info": 0xE946,
+    "center": 0xE8E3, "clean": 0xEA99, "check": 0xE73E,
+}
+
+
+def icon(name, color=TEXT, size=18):
+    pm = QPixmap(size * 2, size * 2)
+    pm.setDevicePixelRatio(2)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    f = QFont()
+    f.setFamilies(["Segoe Fluent Icons", "Segoe MDL2 Assets"])
+    f.setPixelSize(size - 2)
+    p.setFont(f)
+    p.setPen(QColor(color))
+    p.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, chr(GLYPH[name]))
+    p.end()
+    return QIcon(pm)
+
+
+def label(text, name=None, wrap=False):
+    l = QLabel(text)
+    if name:
+        l.setObjectName(name)
+    l.setIndent(0)
+    l.setWordWrap(wrap)
+    return l
+
+
+def button(text, slot=None, ic=None, name=None, tip=None):
+    b = QPushButton(text)
+    if ic:
+        b.setIcon(icon(ic, "#17181a" if name == "primary" else TEXT))
+        b.setIconSize(QSize(18, 18))
+    if name:
+        b.setObjectName(name)
+    if tip:
+        b.setToolTip(tip)
+        b.setAccessibleName(tip)
+    if slot:
+        b.clicked.connect(lambda *_: slot())
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    return b
+
+
+def rule():
+    f = QFrame()
+    f.setObjectName("rule")
+    f.setFixedHeight(1)
+    return f
+
+
+class RailButton(QPushButton):
+    def __init__(self, text, glyph):
+        super().__init__()
+        self.setObjectName("rail")
+        self.text_, self.glyph = text, glyph
+        self.setCheckable(True)
+        self.setFixedSize(72, 60)
+        self.setAccessibleName(text)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on = self.isChecked()
+        if on or self.underMouse() or self.hasFocus():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(RAISED if on else "#222528"))
+            p.drawRoundedRect(self.rect().adjusted(4, 2, -4, -2), 9, 9)
+        c = ACCENT if on else (TEXT if self.underMouse() else MUTED)
+        icon(self.glyph, c, 22).paint(p, 25, 9, 22, 22)
+        f = QFont(self.font())
+        f.setPixelSize(11)
+        p.setFont(f)
+        p.setPen(QColor(TEXT if on else MUTED))
+        p.drawText(QRectF(0, 34, 72, 18), Qt.AlignmentFlag.AlignCenter, self.text_)
+
+
+class Combo(QComboBox):
+    """Combo box over (value, label) pairs that ignores stray wheel scrolling."""
+    picked = Signal(object)
+
+    def __init__(self, options=()):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setMinimumContentsLength(8)
+        self.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.set_options(options)
+        self.activated.connect(lambda i: self.picked.emit(self.values[i]))
+
+    def set_options(self, options):
+        self.values = [o[0] for o in options]
+        self.clear()
+        self.addItems([str(o[1]) for o in options])
+
+    def set_value(self, v):
+        self.setCurrentIndex(self.values.index(v) if v in self.values else -1)
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        p = QPainter(self)
+        f = QFont()
+        f.setFamilies(["Segoe Fluent Icons", "Segoe MDL2 Assets"])
+        f.setPixelSize(10)
+        p.setFont(f)
+        p.setPen(QColor(MUTED))
+        p.drawText(QRectF(self.width() - 25, 0, 18, self.height()),
+                   Qt.AlignmentFlag.AlignCenter, chr(0xE70D))
+
+
+class Spin(QDoubleSpinBox):
+    def __init__(self, lo, hi, decimals=0, suffix="", step=None):
+        super().__init__()
+        self.setRange(lo, hi)
+        self.setDecimals(decimals)
+        self.setSuffix(suffix)
+        self.setSingleStep(step or 10 ** -decimals)
+        self.setKeyboardTracking(False)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
+class Segmented(QFrame):
+    picked = Signal(object)
+
+    def __init__(self, options):
+        super().__init__()
+        self.setObjectName("segbox")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(3, 3, 3, 3)
+        lay.setSpacing(2)
+        self.group = QButtonGroup(self)
+        self.values = [o[0] for o in options]
+        for i, (_, text) in enumerate(options):
+            b = QPushButton(text)
+            b.setObjectName("seg")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.group.addButton(b, i)
+            lay.addWidget(b, 1)
+        self.group.idClicked.connect(lambda i: self.picked.emit(self.values[i]))
+
+    def set_value(self, v):
+        if v in self.values:
+            self.group.button(self.values.index(v)).setChecked(True)
+
+
+class Switch(QAbstractButton):
+    def __init__(self, name):
+        super().__init__()
+        self.setCheckable(True)
+        self.setFixedSize(40, 22)
+        self.setAccessibleName(name)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on = self.isChecked()
+        p.setPen(QColor(ACCENT) if self.hasFocus() else Qt.PenStyle.NoPen)
+        p.setBrush(QColor(ACCENT if on else "#454a51"))
+        p.drawRoundedRect(QRectF(1, 1, 38, 20), 10, 10)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#17181a" if on else TEXT))
+        p.drawEllipse(QRectF(21 if on else 4, 4, 14, 14))
+
+
+class SliderRow(QWidget):
+    changed = Signal(float)
+
+    def __init__(self, text, lo, hi, decimals=0, suffix="", color=None):
+        super().__init__()
+        self.k = 10 ** decimals
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setSpacing(3)
+        top = QHBoxLayout()
+        top.addWidget(label(text), 1)
+        self.spin = Spin(lo, hi, decimals, suffix)
+        self.spin.setFixedWidth(84)
+        self.spin.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.spin.setAccessibleName(text)
+        top.addWidget(self.spin)
+        lay.addLayout(top)
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(round(lo * self.k), round(hi * self.k))
+        self.slider.setAccessibleName(text)
+        self.slider.wheelEvent = lambda e: e.ignore()
+        if color:
+            self.slider.setStyleSheet(
+                f"QSlider::sub-page:horizontal {{ background: {color}; border-radius: 2px; }}")
+        lay.addWidget(self.slider)
+        self.slider.valueChanged.connect(self._from_slider)
+        self.spin.valueChanged.connect(self._from_spin)
+
+    def _from_slider(self, v):
+        self.spin.setValue(v / self.k)
+
+    def _from_spin(self, v):
+        self.slider.blockSignals(True)
+        self.slider.setValue(round(v * self.k))
+        self.slider.blockSignals(False)
+        self.changed.emit(v)
+
+    def set_value(self, v):
+        self.spin.blockSignals(True)
+        self.spin.setValue(v)
+        self.spin.blockSignals(False)
+        self.slider.blockSignals(True)
+        self.slider.setValue(round(v * self.k))
+        self.slider.blockSignals(False)
