@@ -1,4 +1,4 @@
-DTF Studio 2.1.0 - setup guide
+DTF Studio 2.2.0 - setup guide
 ==============================
 
 For an Epson Stylus Photo 1390 / 1400 converted to DTF.

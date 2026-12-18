@@ -19,13 +19,15 @@ from dtfrip.imaging import LayoutItem, auto_arrange
 
 from . import engine, spool
 from .canvas import Canvas
-from .widgets import (BAD, GOOD, INK, MUTED, QSS, Combo, RailButton, Segmented, SliderRow, Spin,
-                      Switch, button, icon, label, rule)
+from .widgets import (BAD, GOOD, INK, LOW, MUTED, QSS, TANKS, WHITE_EDGE, WHITE_INK, Combo,
+                      InkGauge, RailButton, Segmented, SliderRow, Spin, Switch, about, button,
+                      fmt_time, icon, label, rule, tank_name)
 
 NAME = "DTF Studio"
 CONFIG = os.path.join(os.path.expanduser("~"), ".dtf_studio2.json")
 IMAGES = "Artwork (*.png *.tif *.tiff *.jpg *.jpeg *.bmp *.webp)"
 HERE = os.path.dirname(os.path.abspath(__file__))
+CLEAN_ML = 0.25          # ink one head cleaning draws from each channel, estimated
 
 PRESETS = {
     "Dark garment, production": dict(
@@ -54,6 +56,7 @@ PRESETS = {
 
 class Bus(QObject):
     progress = Signal(float, str)
+    sent = Signal(object)
     done = Signal(str)
     failed = Signal(str)
 
@@ -150,8 +153,12 @@ class Window(QMainWindow):
         self.queue_name, self.layout_path = "", None
         self.cancelled, self.worker = False, None
         self.loading = False
+        self.ink = {"tank_ml": 20.0, "used": {}}
+        self.time_factor = 1.0
+        self.printing, self.est_s, self.rip_t0 = None, 0.0, 0.0
         self.bus = Bus()
         self.bus.progress.connect(self._on_progress)
+        self.bus.sent.connect(self._on_sent)
         self.bus.done.connect(self._on_done)
         self.bus.failed.connect(self._on_failed)
         self.setWindowTitle(NAME)
@@ -167,7 +174,10 @@ class Window(QMainWindow):
         self.poll = QTimer(self, interval=3000)
         self.poll.timeout.connect(self.refresh_status)
         self.poll.start()
+        self.tick = QTimer(self, interval=1000)
+        self.tick.timeout.connect(self._tick)
         self.refresh_status()
+        self.show_ink()
         self.items_changed()
         self.settings_changed()
         self.canvas.setFocus()
@@ -292,8 +302,15 @@ class Window(QMainWindow):
         self.b_cancel.hide()
         h.addWidget(self.b_cancel)
         h.addStretch(1)
+        self.eta = label("", "section")
+        self.eta.setStyleSheet("padding-top: 0;")
+        self.eta.hide()
+        h.addWidget(self.eta)
         self.facts = label("", "muted")
         h.addWidget(self.facts)
+        self.gauge = InkGauge()
+        self.gauge.clicked.connect(self.open_ink)
+        h.addWidget(self.gauge)
         return f
 
     def _menus(self):
@@ -529,6 +546,38 @@ class Window(QMainWindow):
 
     def _page_care(self):
         p = Panel(self, "Printer care")
+        p.section("Ink levels")
+        self.tank_rows = {}
+        g = QGridLayout()
+        g.setHorizontalSpacing(8)
+        g.setVerticalSpacing(6)
+        for i, (ch, name, color) in enumerate(TANKS):
+            n = label(name)
+            bar = QProgressBar()
+            bar.setRange(0, 1000)
+            bar.setTextVisible(False)
+            bar.setAccessibleName(f"{name} ink level")
+            amount = label("", "muted")
+            amount.setMinimumWidth(112)
+            amount.setAlignment(Qt.AlignmentFlag.AlignRight)
+            refill = button("Refilled", lambda c=ch: self.refill([c]),
+                            tip=f"Mark the {name.lower()} tank as full")
+            refill.setStyleSheet("padding: 3px 8px;")
+            g.addWidget(n, i * 2, 0, 1, 2)
+            g.addWidget(amount, i * 2, 2, Qt.AlignmentFlag.AlignRight)
+            g.addWidget(bar, i * 2 + 1, 0, 1, 2)
+            g.addWidget(refill, i * 2, 3, 2, 1)
+            self.tank_rows[ch] = (n, bar, amount, color)
+        g.setColumnStretch(1, 1)
+        p.lay.addLayout(g)
+        self.tank = Spin(1, 500, 1, " ml", 1)
+        self.tank.setValue(self.ink["tank_ml"])
+        self.tank.valueChanged.connect(self.set_tank)
+        p.row("Tank size", self.tank)
+        p.buttons(button("All tanks refilled", lambda: self.refill([c for c, *_ in TANKS])))
+        p.note("Levels are estimated from what DTF Studio sends to the printer, plus a little "
+               "for each head cleaning. Refillable cartridges don't report real levels, so "
+               "click Refilled whenever you top up a tank.")
         p.section("Print head")
         p.buttons(button("Nozzle check", self.nozzle_check, "check"),
                   button("Clean head", self.clean, "clean"))
@@ -598,6 +647,8 @@ class Window(QMainWindow):
         self.icc.setText(os.path.basename(self.s.icc_profile) or
                          "None. The built-in CMYK conversion is used.")
         self.describe_plan()
+        if hasattr(self, "tick"):
+            self.show_ink()
         self.timer.start()
 
     def sync_controls(self):
@@ -860,6 +911,7 @@ class Window(QMainWindow):
         if not self.items:
             self.canvas.set_preview(None)
             self.facts.setText("%.1f × %.1f in film" % self.sheet())
+            self.ml, self.est_s = {"color": 0, "white": 0, "channels": {}}, 0.0
             return
         w, h = self.sheet()
         try:
@@ -868,9 +920,24 @@ class Window(QMainWindow):
             self.canvas.set_preview(None)
             return self.say(f"Preview failed: {ex}")
         self.canvas.set_preview(views.get(self.canvas.view))
+        self.est_s = self.estimate()
         self.facts.setText(f"{w:.1f} × {h:.1f} in film     Color {ml['color']:.1f} ml     "
-                           f"White {ml['white']:.1f} ml  (estimated)")
+                           f"White {ml['white']:.1f} ml     Print time {about(self.est_s)}"
+                           "  (estimated)")
         self.ml = ml
+
+    def estimate(self):
+        """Estimated seconds to print the current layout, 0 if it can't be planned."""
+        if not self.items:
+            return 0.0
+        top = max(0.0, min(i.y for i in self.items))
+        bottom = min(self.sheet()[1], max(i.y + i.h for i in self.items))
+        left = min(i.x for i in self.items)
+        right = max(i.x + i.w for i in self.items)
+        try:
+            return engine.estimate_seconds(self.s, bottom - top, right - left, self.time_factor)
+        except ValueError:
+            return 0.0
 
     # ------------------------------------------------------------- layouts
 
@@ -937,7 +1004,9 @@ class Window(QMainWindow):
         self.conn.setText(info)
         row = self.jobs.currentRow()
         self.jobs.clear()
-        for j in spool.jobs(self.queue_name) if self.queue_name else []:
+        found = spool.jobs(self.queue_name) if self.queue_name else []
+        self._track_print(found)
+        for j in found:
             q = QListWidgetItem(f"{j['name']}\n{j['status']}")
             q.setData(Qt.ItemDataRole.UserRole, j["id"])
             self.jobs.addItem(q)
@@ -973,9 +1042,11 @@ class Window(QMainWindow):
         try:
             spool.send_bytes(self.queue_name, data, f"{NAME}: {what}")
         except Exception as ex:
-            return self.error(f"{what} couldn't be sent", ex)
+            self.error(f"{what} couldn't be sent", ex)
+            return False
         self.log(f"{what} sent")
         self.refresh_status()
+        return True
 
     def nozzle_check(self):
         if self.need_printer():
@@ -985,7 +1056,8 @@ class Window(QMainWindow):
         if self.need_printer() and self.ask(
                 "Clean the print head?", "This uses ink from every channel, including white. Don't "
                 "switch the printer off until it finishes.", "Clean head"):
-            self._send(spool.head_clean(), "Head cleaning")
+            if self._send(spool.head_clean(), "Head cleaning"):
+                self.use_ink({c: CLEAN_ML for c, *_ in TANKS})
 
     def feed_film(self):
         if self.need_printer():
@@ -999,9 +1071,12 @@ class Window(QMainWindow):
             return True
         return False
 
-    def _run(self, title, make, printer, keep=None):
-        """make(path, progress, cancel) writes a job; then send or keep it."""
+    def _run(self, title, make, printer, keep=None, est=0.0):
+        """make(path, progress, cancel) writes a job; then send or keep it.
+
+        est is the expected print time in seconds, used for the countdown."""
         self.cancelled = False
+        self.rip_t0 = time.time()
         self.b_print.setEnabled(False)
         self.b_file.setEnabled(False)
         self.bar.show()
@@ -1025,6 +1100,8 @@ class Window(QMainWindow):
                 if printer:
                     self.bus.progress.emit(1.0, "Sending to printer…")
                     spool.send_raw(printer, path, f"{NAME}: {title}")
+                    self.bus.sent.emit({"doc": f"{NAME}: {title}", "title": title, "est": est,
+                                        "ink": (st.get("ml") or {}).get("channels", {})})
                 ink = st.get("ml")
                 text = f"{title}: {'sent to ' + printer if printer else 'saved'} " \
                        f"in {time.time() - t:.0f} s, {st['bytes'] / 1e6:.1f} MB"
@@ -1062,7 +1139,7 @@ class Window(QMainWindow):
         items, s = [copy.copy(i) for i in self.items], copy.copy(self.s)
         w, h = self.sheet()
         self._run(title, lambda path, pr, ca: engine.rip(items, s, w, h, path, pr, ca),
-                  printer, keep)
+                  printer, keep, self.estimate())
 
     def print_job(self):
         if not self._ready() or not self.need_printer():
@@ -1083,7 +1160,8 @@ class Window(QMainWindow):
         rows = [("Status", self.status.text()), ("Film", f"{w:.1f} × {h:.1f} in"),
                 ("Layers", modes[self.s.print_mode]),
                 ("Quality", self.s.resolution.replace("x", " × ") + " dpi"),
-                ("Ink, estimated", f"{ml['color']:.1f} ml color, {ml['white']:.1f} ml white")]
+                ("Ink, estimated", f"{ml['color']:.1f} ml color, {ml['white']:.1f} ml white"),
+                ("Print time", f"{about(self.estimate())}, estimated")]
         for i, (a, b) in enumerate(rows):
             g.addWidget(label(a, "muted"), i, 0)
             g.addWidget(label(b), i, 1)
@@ -1094,6 +1172,13 @@ class Window(QMainWindow):
         if out:
             v.addWidget(label("Artwork outlined in red extends past the film and will be "
                               "cropped.", "warn", True))
+        short = [tank_name(ch, name, self.s.slots) for ch, name, _ in TANKS
+                 if ml.get("channels", {}).get(ch, 0) > 0.001 and
+                 (self.ink_left(ch) < ml["channels"][ch] or
+                  self.ink_left(ch) < LOW * self.ink["tank_ml"])]
+        if short:
+            v.addWidget(label("Ink may be low: " + ", ".join(short) +
+                              ". Check the tanks before printing.", "warn", True))
         v.addSpacing(6)
         b = QHBoxLayout()
         b.addStretch(1)
@@ -1144,7 +1229,111 @@ class Window(QMainWindow):
 
     def _on_progress(self, f, text):
         self.bar.setValue(int(f * 1000))
+        spent = time.time() - self.rip_t0
+        if 0.03 < f < 1 and spent > 2:
+            text += f"  ·  {fmt_time(spent * (1 - f) / f)} left to prepare"
         self.msg.setText(text)
+
+    # ----------------------------------------------------- ink and timing
+
+    def ink_left(self, ch):
+        return max(0.0, self.ink["tank_ml"] - self.ink["used"].get(ch, 0.0))
+
+    def use_ink(self, per_channel):
+        for ch, v in per_channel.items():
+            self.ink["used"][ch] = self.ink["used"].get(ch, 0.0) + float(v)
+        self.show_ink()
+        self.save_config()
+
+    def refill(self, channels):
+        for ch in channels:
+            self.ink["used"][ch] = 0.0
+        self.show_ink()
+        self.save_config()
+        names = [tank_name(c, n, self.s.slots) for c, n, _ in TANKS if c in channels]
+        self.say("All tanks marked full" if len(channels) == len(TANKS)
+                 else f"{names[0]} tank marked full")
+
+    def set_tank(self, v):
+        self.ink["tank_ml"] = float(v)
+        self.show_ink()
+        self.save_config()
+
+    def show_ink(self):
+        full = self.ink["tank_ml"]
+        whites = set(self.s.slots)
+        levels = {}
+        for ch, name, _ in TANKS:
+            left = self.ink_left(ch)
+            f = left / full if full else 0.0
+            levels[ch] = f
+            n, bar, amount, color = self.tank_rows[ch]
+            n.setText(tank_name(ch, name, whites))
+            fill = WHITE_INK if ch in whites else color
+            edge = WHITE_EDGE if ch in whites else "#d3e5f8"
+            bar.setStyleSheet(
+                f"QProgressBar {{ border: 1px solid {edge}; border-radius: 4px; max-height: 8px; }}"
+                f"QProgressBar::chunk {{ background: {fill}; border-radius: 3px; }}")
+            bar.setValue(int(f * 1000))
+            amount.setText(f"{f * 100:.0f} %  ·  {left:.1f} ml")
+            amount.setObjectName("warn" if f < LOW else "muted")
+            amount.style().polish(amount)
+        self.gauge.set_levels(levels, whites)
+
+    def open_ink(self):
+        i = 5
+        self.rail.button(i).setChecked(True)
+        self.stack.setCurrentIndex(i)
+
+    def _on_sent(self, info):
+        if info["ink"]:
+            self.use_ink(info["ink"])
+        if info["est"] > 0:
+            self.printing = dict(info, t0=time.time(), started=None, seen=False)
+            self.tick.start()
+            self._tick()
+
+    def _tick(self):
+        pr = self.printing
+        if not pr:
+            self.tick.stop()
+            self.eta.hide()
+            return
+        t0 = pr["started"] or pr["t0"]
+        left = pr["est"] - (time.time() - t0)
+        if left > 0:
+            self.eta.setText(f"Printing  ·  {fmt_time(left)} left")
+        elif time.time() - t0 < pr["est"] * 2.5 + 60:
+            self.eta.setText("Printing  ·  finishing up")
+        else:
+            self.printing = None
+            return self._tick()
+        self.eta.show()
+
+    def _track_print(self, found):
+        """Called with the queue's jobs; works out when the tracked print ends."""
+        pr = self.printing
+        if not pr:
+            return
+        mine = [j for j in found if j["name"] == pr["doc"]]
+        if mine:
+            pr["seen"] = True
+            if pr["started"] is None and mine[0]["status"] == "Printing":
+                pr["started"] = time.time()
+            return
+        if not pr["seen"] and time.time() - pr["t0"] < 20:
+            return
+        took = time.time() - (pr["started"] or pr["t0"])
+        if pr["seen"] and pr["est"] > 30 and took > 10:
+            # Learn from real prints so later estimates fit this printer.
+            ratio = min(3.0, max(0.33, took / pr["est"]))
+            self.time_factor = min(3.0, max(0.33, self.time_factor * (0.7 + 0.3 * ratio)))
+            self.save_config()
+        self.printing = None
+        self._tick()
+        if pr["seen"]:
+            self.log(f"{pr['title']}: finished printing in {fmt_time(took)}")
+        self.refresh_preview()
 
     def _finish(self):
         self.bar.hide()
@@ -1204,7 +1393,11 @@ class Window(QMainWindow):
                 d = json.load(f)
             self.s.update(d["settings"])
             self.queue_name = str(d["queue"])
-        except (OSError, ValueError, KeyError, TypeError):
+            ink = d.get("ink", {})
+            self.ink["tank_ml"] = float(ink.get("tank_ml", 20.0))
+            self.ink["used"] = {str(k): float(v) for k, v in ink.get("used", {}).items()}
+            self.time_factor = min(3.0, max(0.33, float(d.get("time_factor", 1.0))))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
         if self.s.icc_profile and not os.path.exists(self.s.icc_profile):
             self.s.icc_profile = ""
@@ -1213,12 +1406,16 @@ class Window(QMainWindow):
         if self.worker and self.worker.is_alive() and not self.ask(
                 "Quit while a job is running?", "The current job may be incomplete.", "Quit"):
             return e.ignore()
+        self.save_config()
+        e.accept()
+
+    def save_config(self):
         try:
             with open(CONFIG, "w", encoding="utf-8") as f:
-                json.dump({"settings": self.s.to_dict(), "queue": self.queue_name}, f, indent=2)
+                json.dump({"settings": self.s.to_dict(), "queue": self.queue_name,
+                           "ink": self.ink, "time_factor": self.time_factor}, f, indent=2)
         except OSError:
             pass
-        e.accept()
 
 
 def dark_title_bar(win):

@@ -7,6 +7,18 @@ as raw ESC/P2, so the Epson driver's color handling is bypassed.
 
 ![DTF Studio main window](docs/dtf-studio.png)
 
+## What's new in 2.2
+
+- **Print time and time left.** The bottom bar shows how long the current layout should take
+  to print, and so does the Print dialog. While a job is being prepared, the bar shows how long
+  that has left. Once it reaches the printer, a **Printing · m:ss left** countdown runs until
+  the job leaves the Windows queue. DTF Studio compares each finished print with its estimate
+  and adjusts, so estimates get closer to your printer over time.
+- **Ink levels.** Six small tank gauges sit at the right of the bottom bar. Click them, or open
+  **Care**, to see each tank's level in percent and ml. Ink is counted for every print, test
+  chart and head cleaning sent to the printer. The Print dialog warns you when a tank is low
+  or the job needs more ink than is left.
+
 ## What's new in 2.1
 
 - **New light blue look.** The dark gray and yellow theme is replaced by the sky-blue palette
@@ -32,7 +44,7 @@ as raw ESC/P2, so the Epson driver's color handling is bypassed.
 
 ## Install
 
-Run **`DTFStudio-Setup-2.1.0.exe`** (64-bit Windows 10 or 11). It installs for your Windows
+Run **`DTFStudio-Setup-2.2.0.exe`** (64-bit Windows 10 or 11). It installs for your Windows
 account only, so it doesn't need an administrator password. It adds a Start menu entry and an
 optional desktop shortcut. Remove it from **Settings > Apps**.
 
@@ -60,7 +72,7 @@ Install PyInstaller in the virtual environment (`.venv\Scripts\pip install pyins
 powershell -ExecutionPolicy Bypass -File packaging\build_studio.ps1
 ```
 
-This writes `packaging\DTFStudio-Setup-2.1.0.exe`. To check a build without printing, run
+This writes `packaging\DTFStudio-Setup-2.2.0.exe`. To check a build without printing, run
 `DTFStudio.exe --selftest <folder> <image.png>`. It saves a screenshot, a RIP file and
 `report.txt` to the folder, and blocks every print command.
 
@@ -85,7 +97,8 @@ This writes `packaging\DTFStudio-Setup-2.1.0.exe`. To check a build without prin
   **Artwork**, **Color layer**, **White layer** and **On dark shirt** (F2 to F5). The buttons on
   the right rotate, flip, duplicate, arrange, delete and fit the film to the window.
 - **Top bar:** printer status, the printer to use, **Save RIP file** and **Print**.
-- **Bottom bar:** film size and the estimated color and white ink in ml.
+- **Bottom bar:** film size, the estimated color and white ink in ml, the estimated print
+  time and, on the right, the ink gauges. While printing, it shows the time left.
 
 ### Print a design, step by step
 
@@ -112,8 +125,31 @@ This writes `packaging\DTFStudio-Setup-2.1.0.exe`. To check a build without prin
 9. **Print.** Pick your Epson beside **Print**, click **Print** (Ctrl+P), check the summary and
    confirm. To print later or on another PC, use **Save RIP file** (Ctrl+E) instead and send it
    with **Printer > Send saved RIP file**.
-10. **Watch the job.** On **Jobs**, pause, resume or cancel it in the Windows queue and see
-    the session log with the ink each job used.
+10. **Watch the job.** The bottom bar counts down the time left. On **Jobs**, pause, resume
+    or cancel it in the Windows queue and see the session log with the ink each job used.
+
+### Ink levels
+
+Refillable DTF cartridges don't report real levels, so DTF Studio keeps count itself.
+
+1. Open **Care** (or click the ink gauges at the bottom right).
+2. Set **Tank size** to how much ink one full tank holds, in ml.
+3. Fill your tanks, then click **All tanks refilled**.
+4. Each time you top up one tank, click **Refilled** beside it.
+
+Each print subtracts the ink it used from the right tanks, test charts and head cleanings
+too. White is counted in the light cyan and light magenta slots, or whichever slots **Printer >
+White ink is in** names. A tank turns orange below 15 %, and the Print dialog warns you before a
+job that could run one dry. These are estimates: check the real tanks now and then, and click
+**Refilled** to reset a tank.
+
+### Print time
+
+- The estimate is based on how many head sweeps the job needs and how wide the artwork is, so
+  more passes, one-way printing and wider designs take longer.
+- The countdown starts when the job reaches the Windows queue and ends when the queue empties.
+- After each print, DTF Studio compares the real time with its estimate and adjusts future
+  estimates, so the first few may be off.
 
 ### Keep the printer healthy
 

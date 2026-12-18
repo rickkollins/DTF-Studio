@@ -15,6 +15,17 @@ ON_ACCENT = "#ffffff"
 GRADIENT = (f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {ACCENT_LIGHT}, "
             f"stop:0.55 {ACCENT}, stop:1 {ACCENT_DEEP})")
 INK = {"C": "#19b5e5", "M": "#ea3d92", "Y": "#f2c200", "K": "#3a4a5c"}
+# Tanks as the printer sees them.  LC and LM hold white ink after the DTF conversion.
+TANKS = (("K", "Black", INK["K"]), ("C", "Cyan", INK["C"]), ("M", "Magenta", INK["M"]),
+         ("Y", "Yellow", INK["Y"]), ("LC", "Light cyan", "#7fd6f2"),
+         ("LM", "Light magenta", "#f3a3cb"))
+WHITE_INK, WHITE_EDGE = "#dde6f0", "#b9cde3"   # white ink drawn visibly on a light theme
+LOW = 0.15
+
+
+def tank_name(ch, name, whites):
+    """'White (LC slot)' for slots that hold white ink, else the channel name."""
+    return f"White ({ch} slot)" if ch in whites else name
 
 QSS = f"""
 * {{ font-family: 'Segoe UI Variable Text','Segoe UI'; font-size: 13px; color: {TEXT}; }}
@@ -324,3 +335,54 @@ class SliderRow(QWidget):
         self.slider.blockSignals(True)
         self.slider.setValue(round(v * self.k))
         self.slider.blockSignals(False)
+
+
+class InkGauge(QAbstractButton):
+    """Six small tank bars for the footer. Click to open the ink levels."""
+
+    def __init__(self):
+        super().__init__()
+        self.levels, self.whites = {}, set()
+        self.setFixedSize(6 * 9 + 5 * 4 + 2, 24)
+        self.setAccessibleName("Ink levels")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_levels(self, levels, whites):
+        self.levels, self.whites = dict(levels), set(whites)
+        tip = ["Ink levels (estimated)"]
+        for ch, name, _ in TANKS:
+            f = self.levels.get(ch, 1.0)
+            tip.append(f"{tank_name(ch, name, self.whites)}: {f * 100:.0f} %")
+        self.setToolTip("\n".join(tip))
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for i, (ch, _, color) in enumerate(TANKS):
+            f = max(0.0, min(1.0, self.levels.get(ch, 1.0)))
+            r = QRectF(1 + i * 13, 1, 9, 22)
+            p.setPen(QColor(WARN if f < LOW else LINE))
+            p.setBrush(QColor(SOFT))
+            p.drawRoundedRect(r, 3, 3)
+            if f > 0:
+                fill = QRectF(r.x() + 1, r.bottom() - 1 - (r.height() - 2) * f, r.width() - 2,
+                              (r.height() - 2) * f)
+                p.setPen(QColor(WHITE_EDGE) if ch in self.whites else Qt.PenStyle.NoPen)
+                p.setBrush(QColor(WHITE_INK if ch in self.whites else color))
+                p.drawRoundedRect(fill, 2, 2)
+
+
+def fmt_time(sec):
+    """1:05, 12:30 or 1:02:03"""
+    sec = max(0, int(round(sec)))
+    h, rest = divmod(sec, 3600)
+    return f"{h}:{rest // 60:02d}:{rest % 60:02d}" if h else f"{rest // 60}:{rest % 60:02d}"
+
+
+def about(sec):
+    """'about 4 min' style wording for estimates."""
+    if sec < 60:
+        return "under a minute"
+    m = round(sec / 60)
+    return f"about {m} min" if m < 60 else f"about {m // 60} h {m % 60:02d} min"

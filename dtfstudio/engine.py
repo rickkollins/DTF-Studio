@@ -305,8 +305,13 @@ def preview(items, s, w_in, h_in, dpi=70):
     def ml(v):
         pl = v * vol[one] if one else np.interp(v * 3, range(4), vol)
         return float(pl.sum()) * x * yd / dpi ** 2 * 1e-9
-    return views, {"color": sum(ml(sep[n]) for n in "CMYK" if n in sep),
-                   "white": ml(w) * len(s.slots) * s.white_layers}
+    per = {n: ml(sep[n]) for n in "CMYK" if n in sep}
+    white = ml(w) * s.white_layers
+    if "W" in sep:
+        for slot in s.slots:
+            per[slot] = per.get(slot, 0.0) + white
+    return views, {"color": sum(per[n] for n in "CMYK" if n in per),
+                   "white": white * len(s.slots) if "W" in sep else 0.0, "channels": per}
 
 
 # ------------------------------------------------------------------ weave
@@ -370,6 +375,23 @@ def make_plan(s, channels=None):
         if stacked:
             at += b.visits * adv
     return Plan(step, adv, hx, bands, max(b.offset + b.visits * adv for b in bands))
+
+
+# Print-time model for the Stylus Photo 1390 / 1400.  Each head sweep costs a fixed
+# overhead (paper advance, acceleration) plus the printed width at sweep speed;
+# one-way printing adds a fast return.  The app scales the result by a factor it
+# learns from how long real prints take.
+SWEEP_IPS, RETURN_IPS, SWEEP_OVERHEAD_S, PAGE_S = 20.0, 40.0, 0.35, 12.0
+
+
+def estimate_seconds(s, height_in, width_in, factor=1.0):
+    """Rough time to print rows `height_in` tall and `width_in` wide, in seconds."""
+    passes = plan_summary(s, max(height_in, 0.05))["passes"]
+    travel = min(max(width_in, 0.5) + 1.0, MODELS[s.model]["width"] + 1.5)
+    sweep = SWEEP_OVERHEAD_S + travel / SWEEP_IPS
+    if s.unidirectional:
+        sweep += travel / RETURN_IPS
+    return (PAGE_S + passes * sweep) * factor
 
 
 def plan_summary(s, height_in):
@@ -511,11 +533,14 @@ def weave(fh, s, source, x0, width, r_first, r_end, sheet_w, sheet_h, plan,
 
 def _ink(dots, plan, s):
     vol = np.array((0.0,) + MODELS[s.model]["drops"])
-    ml = {"color": 0.0, "white": 0.0}
+    ml = {"color": 0.0, "white": 0.0, "channels": {}}
     for b in plan.bands:
         for n, outs in b.channels:
             kind = "white" if n == "W" else "color"
-            ml[kind] += float((dots[n] * vol).sum()) * 1e-9 * len(outs) * b.layers
+            one = float((dots[n] * vol).sum()) * 1e-9 * b.layers
+            ml[kind] += one * len(outs)
+            for o in outs:
+                ml["channels"][o] = ml["channels"].get(o, 0.0) + one
     return ml
 
 
@@ -592,8 +617,10 @@ def chart(kind, s, channels, path, progress=None, cancel=None):
     plan = make_plan(s, channels)
     sheet_w, _ = s.media_size()
     with open(path, "wb") as fh:
-        return weave(fh, s, source, x0, width, top, bottom, sheet_w, bottom / ydpi + 0.5,
-                     plan, progress, cancel)
+        st = weave(fh, s, source, x0, width, top, bottom, sheet_w, bottom / ydpi + 0.5,
+                   plan, progress, cancel)
+    st["ml"] = _ink(st["dots"], plan, s)
+    return st
 
 
 def feed_job(inches):

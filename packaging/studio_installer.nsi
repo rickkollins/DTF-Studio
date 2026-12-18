@@ -8,7 +8,7 @@ ManifestDPIAware true
 
 !define APPNAME   "DTF Studio"
 !define EXENAME   "DTFStudio.exe"
-!define VERSION   "2.1.0"
+!define VERSION   "2.2.0"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DTFStudio2"
 
 Name "${APPNAME}"
