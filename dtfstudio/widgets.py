@@ -6,89 +6,99 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDouble
                                QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
                                QWidget)
 
-BG, SURFACE, RAISED, LINE = "#141517", "#1c1e21", "#282b2f", "#34383d"
-TEXT, MUTED, ACCENT = "#eceded", "#9a9fa6", "#f5c518"
-GOOD, BAD = "#5cc98a", "#f0716a"
-INK = {"C": "#19b5e5", "M": "#ea3d92", "Y": "#f5d90a", "K": "#a9adb3"}
+# Light sky-blue theme, matching the ESP32 relay timer's web page.
+BG, SURFACE, RAISED, LINE = "#eaf6ff", "#f7fbff", "#ffffff", "#d3e5f8"
+TEXT, MUTED, FAINT = "#0d2a47", "#4a6a8a", "#8aa5c0"
+ACCENT, ACCENT_LIGHT, ACCENT_DEEP, SOFT = "#2f8cff", "#5fc3ff", "#3d6dff", "#e1f0ff"
+GOOD, BAD, WARN = "#0f9e7a", "#e8455b", "#d9771f"
+ON_ACCENT = "#ffffff"
+GRADIENT = (f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {ACCENT_LIGHT}, "
+            f"stop:0.55 {ACCENT}, stop:1 {ACCENT_DEEP})")
+INK = {"C": "#19b5e5", "M": "#ea3d92", "Y": "#f2c200", "K": "#3a4a5c"}
 
 QSS = f"""
 * {{ font-family: 'Segoe UI Variable Text','Segoe UI'; font-size: 13px; color: {TEXT}; }}
-QMainWindow, QDialog, #root {{ background: {BG}; }}
+QMainWindow, QDialog, #root {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+  stop:0 {BG}, stop:1 #cfe8ff); }}
 #header, #rail, #panel, #footer {{ background: {SURFACE}; }}
 #header {{ border-bottom: 1px solid {LINE}; }}
 #footer {{ border-top: 1px solid {LINE}; }}
 #panel {{ border-right: 1px solid {LINE}; }}
-#panelTitle {{ font-size: 20px; font-weight: 600; }}
-#brand {{ font-size: 15px; font-weight: 600; }}
+#rail {{ border-right: 1px solid {LINE}; }}
+#panelTitle {{ font-size: 20px; font-weight: 700; }}
+#brand {{ font-size: 15px; font-weight: 700; color: {ACCENT}; }}
 #section {{ font-size: 13px; font-weight: 600; padding-top: 10px; }}
 #muted {{ color: {MUTED}; font-size: 12px; }}
-#warn {{ color: {ACCENT}; font-size: 12px; }}
+#warn {{ color: {WARN}; font-size: 12px; }}
 #rule {{ background: {LINE}; }}
 QLabel {{ background: transparent; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
 
 QMenuBar {{ background: transparent; spacing: 2px; }}
-QMenuBar::item {{ padding: 7px 12px; border-radius: 6px; background: transparent; }}
-QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {RAISED}; }}
-QMenu {{ background: #222529; border: 1px solid #3d4147; border-radius: 10px; padding: 6px; }}
-QMenu::item {{ padding: 8px 30px 8px 12px; border-radius: 6px; min-width: 170px; }}
-QMenu::item:selected {{ background: #363a40; }}
-QMenu::item:disabled {{ color: #6c7178; }}
+QMenuBar::item {{ padding: 7px 12px; border-radius: 8px; background: transparent; }}
+QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {SOFT}; }}
+QMenu {{ background: {RAISED}; border: 1px solid {LINE}; border-radius: 12px; padding: 6px; }}
+QMenu::item {{ padding: 8px 30px 8px 12px; border-radius: 8px; min-width: 170px; }}
+QMenu::item:selected {{ background: {SOFT}; color: {TEXT}; }}
+QMenu::item:disabled {{ color: {FAINT}; }}
 QMenu::icon {{ padding-left: 10px; }}
 QMenu::separator {{ height: 1px; background: {LINE}; margin: 6px 8px; }}
 
-QPushButton {{ background: {RAISED}; border: 1px solid {LINE}; border-radius: 7px;
+QPushButton {{ background: {RAISED}; border: 1px solid {LINE}; border-radius: 10px;
   padding: 7px 13px; }}
-QPushButton:hover {{ background: #32363b; }}
-QPushButton:pressed {{ background: #232629; }}
-QPushButton:disabled {{ color: #686d74; }}
+QPushButton:hover {{ background: {SOFT}; border-color: #b9d6f6; }}
+QPushButton:pressed {{ background: #d2e7ff; }}
+QPushButton:disabled {{ color: {FAINT}; }}
 QPushButton:focus {{ border-color: {ACCENT}; }}
-QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; color: #17181a;
-  font-weight: 600; padding: 8px 24px; }}
-QPushButton#primary:hover {{ background: #ffd53d; }}
-QPushButton#primary:disabled {{ background: #5b5128; border-color: #5b5128; color: #a39a73; }}
-QPushButton#rail {{ background: transparent; border: none; border-radius: 9px; padding: 0; }}
-QPushButton#seg {{ background: transparent; border: none; border-radius: 6px; padding: 6px 8px;
-  color: {MUTED}; }}
+QPushButton#primary {{ background: {GRADIENT}; border: none; color: {ON_ACCENT};
+  font-weight: 600; padding: 9px 24px; border-radius: 12px; }}
+QPushButton#primary:hover {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+  stop:0 #7fd0ff, stop:0.55 #4a9bff, stop:1 #5582ff); }}
+QPushButton#primary:pressed {{ background: {ACCENT_DEEP}; }}
+QPushButton#primary:disabled {{ background: #b8d3f0; color: #f2f8ff; }}
+QPushButton#rail {{ background: transparent; border: none; border-radius: 12px; padding: 0; }}
+QPushButton#seg {{ background: transparent; border: none; border-radius: 9px; padding: 6px 8px;
+  color: {MUTED}; font-weight: 600; }}
 QPushButton#seg:hover {{ color: {TEXT}; }}
-QPushButton#seg:checked {{ background: #454a51; color: {TEXT}; }}
+QPushButton#seg:checked {{ background: {GRADIENT}; color: {ON_ACCENT}; }}
 QPushButton#tool {{ padding: 6px; }}
-#segbox {{ background: {RAISED}; border-radius: 8px; }}
+#segbox {{ background: {SOFT}; border-radius: 12px; }}
 
 QComboBox, QDoubleSpinBox, QLineEdit {{ background: {RAISED}; border: 1px solid {LINE};
-  border-radius: 7px; padding: 6px 9px; min-height: 18px;
-  selection-background-color: {ACCENT}; selection-color: #17181a; }}
-QComboBox:hover, QDoubleSpinBox:hover {{ border-color: #4a4f56; }}
+  border-radius: 10px; padding: 6px 9px; min-height: 18px;
+  selection-background-color: {ACCENT}; selection-color: {ON_ACCENT}; }}
+QComboBox:hover, QDoubleSpinBox:hover {{ border-color: #a9cbf2; }}
 QComboBox:focus, QDoubleSpinBox:focus {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
-QComboBox QAbstractItemView {{ background: #222529; border: 1px solid #3d4147; padding: 4px;
-  outline: none; selection-background-color: #363a40; selection-color: {TEXT}; }}
+QComboBox QAbstractItemView {{ background: {RAISED}; border: 1px solid {LINE}; padding: 4px;
+  outline: none; selection-background-color: {SOFT}; selection-color: {TEXT}; }}
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; }}
 
-QSlider::groove:horizontal {{ height: 4px; background: #3b3f45; border-radius: 2px; }}
+QSlider::groove:horizontal {{ height: 4px; background: {SOFT}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
-QSlider::handle:horizontal {{ width: 14px; height: 14px; margin: -5px 0; border-radius: 7px;
-  background: {TEXT}; }}
-QSlider::handle:horizontal:focus {{ background: {ACCENT}; }}
+QSlider::handle:horizontal {{ width: 14px; height: 14px; margin: -6px 0; border-radius: 8px;
+  background: {RAISED}; border: 1px solid #a9cbf2; }}
+QSlider::handle:horizontal:focus {{ background: {ACCENT}; border-color: {ACCENT}; }}
 
-QListWidget {{ background: {BG}; border: 1px solid {LINE}; border-radius: 8px; padding: 4px;
+QListWidget {{ background: {RAISED}; border: 1px solid {LINE}; border-radius: 12px; padding: 4px;
   outline: none; }}
-QListWidget::item {{ padding: 7px 8px; border-radius: 5px; }}
-QListWidget::item:selected {{ background: #363a40; color: {TEXT}; }}
+QListWidget::item {{ padding: 7px 8px; border-radius: 8px; }}
+QListWidget::item:selected {{ background: {SOFT}; color: {TEXT}; }}
 QCheckBox {{ spacing: 8px; padding: 3px 0; }}
-QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; border: 1px solid #5a6068;
+QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 5px; border: 1px solid #a9cbf2;
   background: {RAISED}; }}
 QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
 QCheckBox:focus {{ color: {ACCENT}; }}
-QProgressBar {{ background: {RAISED}; border: none; border-radius: 3px; max-height: 6px; }}
-QProgressBar::chunk {{ background: {ACCENT}; border-radius: 3px; }}
+QProgressBar {{ background: {SOFT}; border: none; border-radius: 3px; max-height: 6px; }}
+QProgressBar::chunk {{ background: {GRADIENT}; border-radius: 3px; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; }}
 QScrollBar:horizontal {{ background: transparent; height: 10px; }}
-QScrollBar::handle {{ background: #40444a; border-radius: 4px; min-height: 30px; min-width: 30px;
+QScrollBar::handle {{ background: #c3d9f1; border-radius: 4px; min-height: 30px; min-width: 30px;
   margin: 1px; }}
+QScrollBar::handle:hover {{ background: #a9cbf2; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-QToolTip {{ background: #222529; color: {TEXT}; border: 1px solid #3d4147; padding: 5px; }}
+QToolTip {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; padding: 5px; }}
 """
 
 GLYPH = {
@@ -128,7 +138,7 @@ def label(text, name=None, wrap=False):
 def button(text, slot=None, ic=None, name=None, tip=None):
     b = QPushButton(text)
     if ic:
-        b.setIcon(icon(ic, "#17181a" if name == "primary" else TEXT))
+        b.setIcon(icon(ic, ON_ACCENT if name == "primary" else TEXT))
         b.setIconSize(QSize(18, 18))
     if name:
         b.setObjectName(name)
@@ -164,7 +174,7 @@ class RailButton(QPushButton):
         on = self.isChecked()
         if on or self.underMouse() or self.hasFocus():
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(RAISED if on else "#222528"))
+            p.setBrush(QColor(SOFT if on else "#eef6ff"))
             p.drawRoundedRect(self.rect().adjusted(4, 2, -4, -2), 9, 9)
         c = ACCENT if on else (TEXT if self.underMouse() else MUTED)
         icon(self.glyph, c, 22).paint(p, 25, 9, 22, 22)
@@ -263,10 +273,10 @@ class Switch(QAbstractButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         on = self.isChecked()
         p.setPen(QColor(ACCENT) if self.hasFocus() else Qt.PenStyle.NoPen)
-        p.setBrush(QColor(ACCENT if on else "#454a51"))
+        p.setBrush(QColor(ACCENT if on else "#c3d9f1"))
         p.drawRoundedRect(QRectF(1, 1, 38, 20), 10, 10)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#17181a" if on else TEXT))
+        p.setBrush(QColor(RAISED))
         p.drawEllipse(QRectF(21 if on else 4, 4, 14, 14))
 
 

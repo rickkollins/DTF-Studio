@@ -4,7 +4,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 
-from .widgets import ACCENT, BAD, BG, LINE, MUTED, SURFACE
+from .widgets import ACCENT, BAD, BG, FAINT, MUTED, SURFACE
 
 PX = 100.0      # scene units per inch
 RULER = 24
@@ -191,7 +191,7 @@ class Canvas(QGraphicsView):
         if self.view != "art" and self.preview:
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             p.drawPixmap(page, self.preview, QRectF(self.preview.rect()))
-            edge = QPen(QColor("#555b62"), 1)
+            edge = QPen(QColor("#9db8d6"), 1)
             edge.setCosmetic(True)
             p.setPen(edge)
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -226,7 +226,7 @@ class Canvas(QGraphicsView):
                 if not RULER <= at <= size:
                     continue
                 big = i % every == 0
-                p.setPen(QColor(MUTED if big else LINE))
+                p.setPen(QColor(MUTED if big else FAINT))
                 if horizontal:
                     p.drawLine(at, RULER - (9 if big else 5), at, RULER)
                     if big:
@@ -237,7 +237,7 @@ class Canvas(QGraphicsView):
                         p.drawText(3, at + 12, str(i))
         p.fillRect(0, 0, RULER, RULER, QColor(SURFACE))
         if not self.art_items():
-            p.setPen(QColor("#4d5358"))
+            p.setPen(QColor(MUTED))
             f.setPixelSize(15)
             p.setFont(f)
             c = self.mapFromScene(QPointF(self.sheet[0] * PX / 2, self.sheet[1] * PX / 2))

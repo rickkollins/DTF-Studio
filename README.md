@@ -7,6 +7,15 @@ as raw ESC/P2, so the Epson driver's color handling is bypassed.
 
 ![DTF Studio main window](docs/dtf-studio.png)
 
+## What's new in 2.1
+
+- **New light blue look.** The dark gray and yellow theme is replaced by the sky-blue palette
+  from the ESP32 relay timer: a soft blue background, navy text, white panels and buttons, and a
+  blue gradient on **Print** and the selected tab. Selected artwork, switches, sliders and
+  check boxes are blue too, and warnings are orange.
+- Only the look changed. Settings, presets, layouts and RIP output are the same as 2.0, and
+  files saved in 2.0 open as before.
+
 ## Features
 
 | Area | What you get |
@@ -23,7 +32,7 @@ as raw ESC/P2, so the Epson driver's color handling is bypassed.
 
 ## Install
 
-Run **`DTFStudio-Setup-2.0.0.exe`** (64-bit Windows 10 or 11). It installs for your Windows
+Run **`DTFStudio-Setup-2.1.0.exe`** (64-bit Windows 10 or 11). It installs for your Windows
 account only, so it doesn't need an administrator password. It adds a Start menu entry and an
 optional desktop shortcut. Remove it from **Settings > Apps**.
 
@@ -51,7 +60,7 @@ Install PyInstaller in the virtual environment (`.venv\Scripts\pip install pyins
 powershell -ExecutionPolicy Bypass -File packaging\build_studio.ps1
 ```
 
-This writes `packaging\DTFStudio-Setup-2.0.0.exe`. To check a build without printing, run
+This writes `packaging\DTFStudio-Setup-2.1.0.exe`. To check a build without printing, run
 `DTFStudio.exe --selftest <folder> <image.png>`. It saves a screenshot, a RIP file and
 `report.txt` to the folder, and blocks every print command.
 
@@ -64,6 +73,77 @@ This writes `packaging\DTFStudio-Setup-2.0.0.exe`. To check a build without prin
 4. On **Printer**, set **White ink is in** to match.
 5. Print a 2 × 2 in design using the **Dark garment, production** preset and **720 × 360** dpi,
    then adjust choke, white coats, ink and feed correction.
+
+## How to use DTF Studio
+
+### The window
+
+- **Left rail:** the seven pages, **Layout**, **White**, **Color**, **Printer**, **Head**,
+  **Care** and **Jobs**. Ctrl+1 to Ctrl+7 jump to them.
+- **Settings panel:** the controls for the page you picked.
+- **Film canvas:** your sheet with inch rulers. The tabs above it switch the preview between
+  **Artwork**, **Color layer**, **White layer** and **On dark shirt** (F2 to F5). The buttons on
+  the right rotate, flip, duplicate, arrange, delete and fit the film to the window.
+- **Top bar:** printer status, the printer to use, **Save RIP file** and **Print**.
+- **Bottom bar:** film size and the estimated color and white ink in ml.
+
+### Print a design, step by step
+
+1. **Pick the film.** On **Layout**, choose the sheet or roll size. Leave **Mirror for film
+   transfer** on for DTF film, so the design reads correctly once pressed onto the shirt.
+2. **Add artwork.** Click **Import artwork** (Ctrl+I), or drag PNG, TIFF, JPG, BMP or WEBP files
+   onto the canvas. PNGs with transparent backgrounds give the cleanest white edges.
+3. **Size and place it.** Drag a design to move it and drag the blue corner square to resize it.
+   For exact sizes, type **X**, **Y**, **Width** and **Height** in inches. The dpi under them
+   should stay above 200; an orange note warns you when it doesn't. Artwork outlined in red
+   runs past the film edge.
+4. **Fill a gang sheet (optional).** Type a number and click **Add copies**, or click **Fill
+   sheet** to cover the film, then **Auto arrange** (Ctrl+G) to pack everything.
+5. **Choose a preset.** The **Presets** menu sets everything at once: **Dark garment,
+   production** is a good start, **heavy white** for very dark shirts, **soft feel** for a
+   lighter hand, **fine detail** for small text and **quick draft** for tests.
+6. **Fine-tune the white (optional).** On **White**, set density and coats, the **choke** that
+   pulls white in from the edges so it doesn't peek out, and how black in the artwork is
+   handled. For JPGs, turn on white background removal.
+7. **Fine-tune the color (optional).** On **Color**, adjust brightness, contrast, saturation,
+   ink limits, curves per channel and an ICC profile.
+8. **Check the previews.** Look at **White layer** to see exactly where white will print and
+   **On dark shirt** to see the finished result.
+9. **Print.** Pick your Epson beside **Print**, click **Print** (Ctrl+P), check the summary and
+   confirm. To print later or on another PC, use **Save RIP file** (Ctrl+E) instead and send it
+   with **Printer > Send saved RIP file**.
+10. **Watch the job.** On **Jobs**, pause, resume or cancel it in the Windows queue and see
+    the session log with the ink each job used.
+
+### Keep the printer healthy
+
+- On **Care**, run a **nozzle check** before a print session and **clean the head** if lines
+  are missing. White ink settles, so shake or stir it and print a white test bar first.
+- If a few nozzles at the end of the head are damaged, skip them under **Head > Nozzles in
+  use**. If prints show banding, adjust **Head > Film feed**.
+
+### Save your work
+
+- **File > Save layout** (Ctrl+S) saves the sheet and its artwork as a `.dtflayout` file.
+- **Presets > Save preset** saves all settings as a `.dtfset` file to reuse on later jobs.
+- **Presets > Reset all settings** returns everything to the defaults.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+N / Ctrl+O / Ctrl+S | New, open or save a layout |
+| Ctrl+I | Import artwork |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+A / Ctrl+D / Del | Select all, duplicate, delete |
+| Ctrl+R | Rotate 90° |
+| Ctrl+G | Auto arrange |
+| Ctrl+E / Ctrl+P | Save RIP file / print |
+| F2 to F5 | Artwork, color, white and dark-shirt previews |
+| Ctrl+0 | Fit the film to the window |
+| Ctrl + mouse wheel | Zoom the canvas |
+| Ctrl+1 to Ctrl+7 | Switch pages |
+| F1 | Getting started help |
 
 ## Status
 
@@ -82,7 +162,7 @@ run_dtf_studio.py        starts DTF Studio (also has --selftest)
 Start DTF Studio.bat     Windows launcher for a source install
 dtfstudio/app.py         main window, menus, pages and presets
 dtfstudio/canvas.py      film canvas, rulers, drag and resize, previews
-dtfstudio/widgets.py     dark theme and controls
+dtfstudio/widgets.py     light blue theme (colors in one place) and controls
 dtfstudio/engine.py      separation, pass planning and weaving, ESC/P2 jobs, charts
 dtfstudio/spool.py       Windows queue status, job control, driver dialogs, maintenance
 packaging/               icon, PyInstaller spec, NSIS script and build script
